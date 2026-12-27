@@ -78,6 +78,8 @@ export default function App() {
       const resolved = theme === "system" ? (media.matches ? "dark" : "light") : theme;
       document.documentElement.dataset.theme = resolved;
       document.documentElement.style.colorScheme = resolved;
+      const background = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", background);
       localStorage.setItem("theme", theme);
     };
     apply();

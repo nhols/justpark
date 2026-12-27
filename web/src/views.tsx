@@ -89,7 +89,7 @@ function BookingDetail({ booking, close, onDriverStats }: { booking: Booking; cl
 
 type EarningsView = Period | "cumulative";
 type CumulativeRow = { day: string } & Record<string, number | string | null>;
-const yearColours = ["var(--green)", "var(--orange)", "#6b78a8", "#a65d71"];
+const seriesColours = ["var(--brass)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
 
 // Running total per calendar year, keyed by day of a leap year so every year shares the x-axis.
 function cumulativeByYear(days: SeriesPoint[], today: string) {
@@ -127,11 +127,11 @@ export function Earnings({ data }: { data: Dashboard }) {
           <Tooltip formatter={(value, name) => [money(Number(value)), name]} labelFormatter={(v) => format(parseISO(String(v)), "d MMM")} contentStyle={tooltip} /><Legend />
           {cumulative.years.map((year, i) => {
             const age = cumulative.years.length - 1 - i;
-            return <Line key={year} dataKey={String(year)} name={String(year)} stroke={yearColours[age] ?? "var(--muted)"} strokeWidth={age === 0 ? 3 : 2} dot={false} activeDot={{ r: 4 }} />;
+            return <Line key={year} dataKey={String(year)} name={String(year)} stroke={seriesColours[age] ?? "var(--muted)"} strokeWidth={age === 0 ? 3 : 2} dot={false} activeDot={{ r: 4 }} />;
           })}
         </LineChart> : <BarChart data={series} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line)" /><XAxis dataKey="date" tickFormatter={(v) => chartDate(v, view === "year")} axisLine={false} tickLine={false} minTickGap={30} /><YAxis tickFormatter={(v) => `£${v}`} axisLine={false} tickLine={false} width={52} />
-          <Tooltip formatter={(value) => money(Number(value))} labelFormatter={(v) => shortDate(String(v))} contentStyle={tooltip} /><Bar dataKey="value" fill="var(--green)" radius={[6, 6, 2, 2]} maxBarSize={52} />
+          <Tooltip formatter={(value) => money(Number(value))} labelFormatter={(v) => shortDate(String(v))} contentStyle={tooltip} /><Bar dataKey="value" fill="var(--brass)" radius={[6, 6, 2, 2]} maxBarSize={52} />
         </BarChart>}
       </ResponsiveContainer>
     </div>
@@ -145,7 +145,6 @@ export function Earnings({ data }: { data: Dashboard }) {
 export function Occupancy({ data }: { data: Dashboard }) {
   const [signal, setSignal] = useState<OccupancySignal>("minutes");
   const [windows, setWindows] = useState([7, 30]);
-  const colours = ["#2d6c5b", "#d99662", "#6b78a8", "#a65d71"];
   const today = londonToday();
   const toggle = (window: number) => setWindows((current) => current.includes(window) ? current.filter((v) => v !== window) : [...current, window].sort((a, b) => a - b));
   return <>
@@ -158,8 +157,8 @@ export function Occupancy({ data }: { data: Dashboard }) {
         <LineChart data={data.occupancy[signal]} margin={{ top: 24, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line)" /><XAxis dataKey="date" tickFormatter={(v) => chartDate(v)} axisLine={false} tickLine={false} minTickGap={44} /><YAxis domain={[0, 1]} tickFormatter={(v) => percent(v)} axisLine={false} tickLine={false} width={48} />
           <Tooltip formatter={(value, name) => [percent(Number(value)), `${name} day window`]} labelFormatter={(v) => shortDate(String(v))} contentStyle={tooltip} /><Legend formatter={(v) => `${v} day window`} />
-          <ReferenceLine x={today} stroke="#dc2626" strokeOpacity={0.45} strokeWidth={2.5} />
-          {windows.map((window, i) => <Line key={window} dataKey={String(window)} connectNulls type="monotone" stroke={colours[i]} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />)}
+          <ReferenceLine x={today} stroke="var(--now)" strokeOpacity={0.45} strokeWidth={2.5} />
+          {windows.map((window, i) => <Line key={window} dataKey={String(window)} connectNulls type="monotone" stroke={seriesColours[i]} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />)}
         </LineChart>
       </ResponsiveContainer>}
     </div>
@@ -202,7 +201,7 @@ function DriverDetail({ driver, bookings, close }: { driver: Driver; bookings: B
     <section className="driver-history"><h3>Bookings over time</h3>{history.length ? <ResponsiveContainer width="100%" height={170}>
       <BarChart data={history} margin={{ top: 12, right: 4, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--line)" /><XAxis dataKey="date" tickFormatter={(v) => chartDate(v, true)} axisLine={false} tickLine={false} minTickGap={28} /><YAxis allowDecimals={false} axisLine={false} tickLine={false} width={24} />
-        <Tooltip formatter={(value) => [Number(value), "Bookings"]} labelFormatter={(v) => chartDate(String(v), true)} contentStyle={tooltip} /><Bar dataKey="bookings" fill="var(--green)" radius={[5, 5, 2, 2]} maxBarSize={28} />
+        <Tooltip formatter={(value) => [Number(value), "Bookings"]} labelFormatter={(v) => chartDate(String(v), true)} contentStyle={tooltip} /><Bar dataKey="bookings" fill="var(--brass)" radius={[5, 5, 2, 2]} maxBarSize={28} />
       </BarChart>
     </ResponsiveContainer> : <p>No completed bookings.</p>}</section>
     <dl className="details"><div><dt>Vehicles</dt><dd>{driver.vehicles.join(", ")}</dd></div><div><dt>First booking</dt><dd>{driver.firstBooking ? shortDate(driver.firstBooking) : "—"}</dd></div><div><dt>Latest booking</dt><dd>{driver.lastBooking ? shortDate(driver.lastBooking) : "—"}</dd></div><div><dt>Registered</dt><dd>{shortDate(driver.registeredAt)}</dd></div></dl>
