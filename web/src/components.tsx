@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Search, X } from "lucide-react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, Search, X } from "lucide-react";
 
 export function Metric({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
   return (
@@ -33,11 +33,44 @@ export function Segmented<T extends string | number>({
   );
 }
 
+export const toggle = (list: number[], value: number) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+
+export function Pills({ label, options, selected, onToggle }: { label: string; options: string[]; selected: number[]; onToggle: (index: number) => void }) {
+  return <div className="notice-filter" role="group" aria-label={label}><span>{label}</span><div className="window-pills">
+    {options.map((option, index) => <button key={option} className={selected.includes(index) ? "active" : ""} aria-pressed={selected.includes(index)} onClick={() => onToggle(index)}>{option}</button>)}
+  </div></div>;
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
 
-export function Drawer({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+// Drawers can open over one another; Escape only closes the top one.
+const openDrawers: symbol[] = [];
+
+export function Drawer({ kind, title, children, close, back, contentKey }: {
+  kind?: string;
+  title: string;
+  children: ReactNode;
+  close: () => void;
+  back?: () => void;
+  contentKey?: number;
+}) {
+  const panel = useRef<HTMLElement>(null);
+  const closeLatest = useRef(close);
+  closeLatest.current = close;
+  useEffect(() => {
+    const id = Symbol();
+    openDrawers.push(id);
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && openDrawers.at(-1) === id) closeLatest.current(); };
+    addEventListener("keydown", onKey);
+    return () => {
+      openDrawers.splice(openDrawers.indexOf(id), 1);
+      removeEventListener("keydown", onKey);
+    };
+  }, []);
+  // scrollTo returns a promise in newer browsers, which must not be handed back to React as a cleanup.
+  useLayoutEffect(() => { panel.current?.scrollTo(0, 0); }, [contentKey]);
   const scrim = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number; time: number; horizontal?: boolean; dx: number }>(undefined);
   const setDrag = (dx: number, settle: boolean) => {
@@ -86,18 +119,26 @@ export function Drawer({ title, children, close }: { title: string; children: Re
       }}
     >
       <button className="drawer-collapse" onMouseDown={(event) => event.stopPropagation()} onClick={close} aria-label="Collapse panel"><ChevronRight size={16} /></button>
-      <aside className="drawer" onMouseDown={(event) => event.stopPropagation()}>
+      <aside className="drawer" ref={panel} onMouseDown={(event) => event.stopPropagation()}>
         <header>
-          <h2>{title}</h2>
+          {back && <button className="icon-button" onClick={back} aria-label="Back"><ArrowLeft size={20} /></button>}
+          <h2>{kind && <small>{kind}</small>}{title}</h2>
           <button className="icon-button" onClick={close} aria-label="Close"><X size={20} /></button>
         </header>
-        {children}
+        <div key={contentKey}>{children}</div>
       </aside>
     </div>
   );
 }
 
-export type Column<T> = { key: keyof T; label: string; render?: (row: T) => ReactNode };
+export type Column<T> = {
+  key: string;
+  label: string;
+  render?: (row: T) => ReactNode;
+  /** Makes the column sortable; empty values always sort last. */
+  sort?: (row: T) => string | number | null | undefined;
+};
+export type Sort = { key: string; descending: boolean };
 
 // Steps through render stages one painted frame at a time, so heavy content can follow a light first paint.
 export function useRenderStages(last: number) {
@@ -114,19 +155,49 @@ export function useRenderStages(last: number) {
   return stage;
 }
 
-function DataTableRows<T extends object>({ rows, columns, onSelect }: {
+function sorted<T>(rows: T[], columns: Column<T>[], sort?: Sort) {
+  const value = columns.find((column) => column.key === sort?.key)?.sort;
+  if (!sort || !value) return rows;
+  const direction = sort.descending ? -1 : 1;
+  return [...rows].sort((left, right) => {
+    const [a, b] = [value(left), value(right)];
+    if (a == null || b == null) return a == null ? (b == null ? 0 : 1) : -1;
+    return direction * (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)));
+  });
+}
+
+function DataTableRows<T extends object>({ rows, columns, onSelect, initialSort }: {
   rows: T[];
   columns: Column<T>[];
   onSelect?: (row: T) => void;
+  initialSort?: Sort;
 }) {
+  const [sort, setSort] = useState(initialSort);
+  const ordered = useMemo(() => sorted(rows, columns, sort), [rows, columns, sort]);
+  // Numbers and dates are most useful highest first, names from A.
+  const sortBy = (column: Column<T>) => setSort((current) => current?.key === column.key
+    ? { key: column.key, descending: !current.descending }
+    : { key: column.key, descending: rows.some((row) => typeof column.sort!(row) === "number") });
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr>{columns.map((column) => <th key={String(column.key)}>{column.label}</th>)}</tr></thead>
+        <thead><tr>{columns.map((column) => {
+          const active = sort?.key === column.key ? sort : undefined;
+          const Arrow = active && !active.descending ? ArrowUp : ArrowDown;
+          return <th key={column.key} aria-sort={active ? (active.descending ? "descending" : "ascending") : undefined}>{column.sort
+            ? <button type="button" className={active ? "sort active" : "sort"} onClick={() => sortBy(column)}>{column.label}<Arrow size={12} /></button>
+            : column.label}</th>;
+        })}</tr></thead>
         <tbody>
-          {rows.map((row, index) => (
-            <tr key={index} onClick={() => onSelect?.(row)} className={onSelect ? "selectable" : ""}>
-              {columns.map((column) => <td key={String(column.key)}>{column.render?.(row) ?? String(row[column.key] ?? "—")}</td>)}
+          {ordered.map((row, index) => (
+            <tr
+              key={index}
+              onClick={() => onSelect?.(row)}
+              className={onSelect ? "selectable" : ""}
+              tabIndex={onSelect ? 0 : undefined}
+              onKeyDown={(event) => { if (event.key === "Enter" && event.target === event.currentTarget) onSelect?.(row); }}
+            >
+              {columns.map((column) => <td key={column.key}>{column.render?.(row) ?? String(row[column.key as keyof T] ?? "—")}</td>)}
             </tr>
           ))}
         </tbody>

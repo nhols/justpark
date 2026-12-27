@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarDays, Camera, CarFront, Database, Monitor, Moon, RefreshCw, Sun, UsersRound, X } from "lucide-react";
-import { Bookings, Drivers, Earnings, Occupancy, RawData } from "./views";
+import { BarChart3, CalendarDays, Camera, CarFront, Database, Monitor, Moon, RefreshCw, Sun, X } from "lucide-react";
+import { DataPage } from "./DataPage";
+import { Panels } from "./panels";
+import { Bookings, Earnings, Occupancy } from "./views";
 import { Observations } from "./ObservationTimeline";
 import { relative } from "./format";
 import type { Dashboard } from "./types";
@@ -10,8 +12,7 @@ const views = {
   observations: { label: "Observations", icon: Camera, component: Observations },
   earnings: { label: "Earnings", icon: BarChart3, component: Earnings },
   occupancy: { label: "Demand", icon: CarFront, component: Occupancy },
-  drivers: { label: "Drivers", icon: UsersRound, component: Drivers },
-  data: { label: "Data", icon: Database, component: RawData },
+  data: { label: "Data", icon: Database, component: DataPage },
 };
 type View = keyof typeof views;
 type Theme = "system" | "light" | "dark";
@@ -21,15 +22,17 @@ const updateCheckInterval = 5 * 60_000;
 const dataVersion = (response: Response) =>
   (response.headers.get("X-Dashboard-Version") ?? response.headers.get("ETag"))?.replace(/^W\//, "") ?? null;
 
-function initialView(): View {
+function viewFromHash(): View | undefined {
   const hash = location.hash.slice(1);
-  return hash in views ? hash as View : "bookings";
+  // Drivers used to be its own page and is now part of Data.
+  if (hash === "drivers") return "data";
+  return hash in views ? hash as View : undefined;
 }
 
 export default function App() {
   const [data, setData] = useState<Dashboard>();
   const [error, setError] = useState("");
-  const [view, setView] = useState<View>(initialView);
+  const [view, setView] = useState<View>(() => viewFromHash() ?? "bookings");
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("theme") as Theme) || "system");
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const etag = useRef<string | null>(null);
@@ -88,8 +91,8 @@ export default function App() {
   }, [theme]);
   useEffect(() => {
     const onHashChange = () => {
-      const next = location.hash.slice(1);
-      if (next in views) setView(next as View);
+      const next = viewFromHash();
+      if (next) setView(next);
       scrollTo({ top: 0, behavior: "smooth" });
     };
     addEventListener("hashchange", onHashChange);
@@ -106,7 +109,7 @@ export default function App() {
     </header>
     <nav>{Object.entries(views).map(([key, item]) => <button key={key} className={view === key ? "active" : ""} onClick={() => { setView(key as View); location.hash = key; scrollTo({ top: 0, behavior: "smooth" }); }}><item.icon size={18} /><span>{item.label}</span></button>)}</nav>
     {updateAvailable && <div className="update-toast" role="status"><RefreshCw size={16} /><span>New data is available</span><button className="update-refresh" onClick={load}>Refresh</button><button className="icon-button" onClick={() => setUpdateAvailable(false)} aria-label="Dismiss"><X size={16} /></button></div>}
-    <main><Page data={data} /></main>
+    <Panels data={data}><main><Page data={data} /></main></Panels>
     <footer>Private dashboard · Europe/London</footer>
   </div>;
 }

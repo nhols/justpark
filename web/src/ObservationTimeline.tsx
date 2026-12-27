@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Drawer } from "./components";
+import { BookingLink, DriverLink, PlateLink } from "./panels";
 import type { Booking, Dashboard, Observation, ObservationMonth } from "./types";
 
 const LONDON = "Europe/London";
@@ -245,12 +246,13 @@ function TimelineDay({ day, bookings, observations, selected, onDay, onBooking, 
 
 function ObservationInspector({ booking, observations, data, close }: { booking?: Booking; observations: Observation[]; data: Dashboard; close: () => void }) {
   const vehicle = booking ? data.vehicles.find((item) => item.id === booking.vehicleId) : undefined;
-  return <Drawer title={booking ? booking.registration : "Observations"} close={close}>
-    {booking && <section className="inspector-section"><h3>Booking</h3><dl className="details booking-details">
+  return <Drawer kind={booking ? "Observations" : undefined} title={booking ? booking.registration : "Observations"} close={close}>
+    {booking && <section className="inspector-section"><h3>Booking <BookingLink id={booking.id}>View details</BookingLink></h3><dl className="details booking-details">
+      <div><dt>Driver</dt><dd><DriverLink id={booking.driverId}>{booking.driverName}</DriverLink></dd></div>
       {booking.createdAt && <div><dt>Booked on</dt><dd>{formatTimestamp(booking.createdAt)}</dd></div>}
       <div><dt>Start</dt><dd>{formatTimestamp(booking.start)}</dd></div>
       <div><dt>End</dt><dd>{formatTimestamp(booking.end)}</dd></div>
-      <div><dt>Registration plate</dt><dd><span className="registration">{booking.registration}</span></dd></div>
+      <div><dt>Registration plate</dt><dd><PlateLink registration={booking.registration} /></dd></div>
       <div><dt>Vehicle colour</dt><dd>{vehicle?.colour ?? booking.vehicleColour ?? "—"}</dd></div>
       <div><dt>Vehicle make/model</dt><dd>{vehicle ? [vehicle.make, vehicle.model].filter(Boolean).join(" ") : booking.vehicle || "—"}</dd></div>
     </dl></section>}
@@ -262,6 +264,6 @@ function ObservationInspector({ booking, observations, data, close }: { booking?
 
 function ObservationTable({ observations, className = "observations-table", onSelect }: { observations: Observation[]; className?: string; onSelect?: (observation: Observation) => void }) {
   return <div className={className}><table><thead><tr><th>Time</th><th>Status</th><th>Number plate</th><th>Vehicle description</th></tr></thead><tbody>
-    {observations.map((observation) => <tr key={`${observation.id}-${observation.observedAt}`} className={onSelect ? "selectable" : ""} onClick={() => onSelect?.(observation)}><td>{formatObservationTime(observation.observedAt)}</td><td><span className={`observation-status ${observation.status.replace(" ", "-")}`}>{observation.status}</span></td><td>{observation.plate ? <span className="registration">{observation.plate}</span> : "—"}</td><td>{observation.vehicleDescription ?? "—"}</td></tr>)}
+    {observations.map((observation) => <tr key={`${observation.id}-${observation.observedAt}`} className={onSelect ? "selectable" : ""} onClick={() => onSelect?.(observation)}><td>{formatObservationTime(observation.observedAt)}</td><td><span className={`observation-status ${observation.status.replace(" ", "-")}`}>{observation.status}</span></td><td>{observation.plate ? <PlateLink registration={observation.plate} /> : "—"}</td><td>{observation.vehicleDescription ?? "—"}</td></tr>)}
   </tbody></table></div>;
 }

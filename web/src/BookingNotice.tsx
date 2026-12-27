@@ -1,18 +1,12 @@
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Empty } from "./components";
-import { percent } from "./format";
+import { Empty, Pills, toggle } from "./components";
+import { noticeText, percent } from "./format";
+import { stayHours } from "./records";
+import { inStay, startDay, stays, weekdays } from "./stays";
 import type { Booking } from "./types";
 
 const HOUR = 3_600_000;
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const stays = [
-  { label: "Under 6h", from: 0, to: 6 },
-  { label: "6–12h", from: 6, to: 12 },
-  { label: "12–24h", from: 12, to: 24 },
-  { label: "1–3 days", from: 24, to: 72 },
-  { label: "3+ days", from: 72, to: Infinity },
-];
 const ticks = [
   { hours: 24 * 7 * 26, label: "6 months" }, { hours: 24 * 7 * 8, label: "8 weeks" }, { hours: 24 * 28, label: "4 weeks" },
   { hours: 24 * 7, label: "1 week" }, { hours: 72, label: "3 days" }, { hours: 24, label: "1 day" },
@@ -20,12 +14,6 @@ const ticks = [
 ];
 // Most bookings are made in the last day, so time is stretched out towards the start.
 const position = (hours: number) => Math.log1p(hours);
-
-function noticeText(hours: number) {
-  if (hours < 1) return `${Math.round(hours * 60)} min`;
-  if (hours < 48) return `${Math.round(hours)}h`;
-  return `${Math.round(hours / 24)} days`;
-}
 
 type Row = { hours: number; day: number; stay: number; date: string };
 type Step = { x: number; hours: number; share: number };
@@ -38,8 +26,8 @@ function toRows(bookings: Booking[]): Row[] {
     return [{
       // A few bookings are made just after their start time; they count as no notice.
       hours: Math.max(0, (start - new Date(booking.createdAt).getTime()) / HOUR),
-      day: (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7,
-      stay: (new Date(booking.end).getTime() - start) / HOUR,
+      day: startDay(booking),
+      stay: stayHours(booking),
       date,
     }];
   });
@@ -54,14 +42,6 @@ function toSteps(rows: Row[], longest: number): Step[] {
   ];
 }
 
-const toggle = (list: number[], value: number) => list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-
-function Pills({ label, options, selected, onToggle }: { label: string; options: string[]; selected: number[]; onToggle: (index: number) => void }) {
-  return <div className="notice-filter" role="group" aria-label={label}><span>{label}</span><div className="window-pills">
-    {options.map((option, index) => <button key={option} className={selected.includes(index) ? "active" : ""} aria-pressed={selected.includes(index)} onClick={() => onToggle(index)}>{option}</button>)}
-  </div></div>;
-}
-
 export function BookingNotice({ bookings }: { bookings: Booking[] }) {
   const [days, setDays] = useState<number[]>([]);
   const [lengths, setLengths] = useState<number[]>([]);
@@ -72,7 +52,7 @@ export function BookingNotice({ bookings }: { bookings: Booking[] }) {
   const longest = useMemo(() => all.reduce((most, row) => Math.max(most, row.hours), 24), [all]);
   const rows = useMemo(() => all.filter((row) =>
     (!days.length || days.includes(row.day)) &&
-    (!lengths.length || lengths.some((index) => row.stay >= stays[index].from && row.stay < stays[index].to)) &&
+    (!lengths.length || lengths.some((index) => inStay(row.stay, stays[index]))) &&
     (!from || row.date >= from) && (!to || row.date <= to),
   ), [all, days, lengths, from, to]);
   const steps = useMemo(() => toSteps(rows, longest), [rows, longest]);
