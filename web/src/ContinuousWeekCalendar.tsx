@@ -39,9 +39,9 @@ function weekTitle(start: Date) {
   const end = addDays(start, 6);
   const startMonth = start.toLocaleDateString("en-GB", { month: "short" });
   const endMonth = end.toLocaleDateString("en-GB", { month: "short" });
-  if (start.getFullYear() !== end.getFullYear()) return `${startMonth} ${start.getDate()}, ${start.getFullYear()} – ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
-  if (start.getMonth() === end.getMonth()) return `${startMonth} ${start.getDate()} – ${end.getDate()}, ${end.getFullYear()}`;
-  return `${startMonth} ${start.getDate()} – ${endMonth} ${end.getDate()}, ${end.getFullYear()}`;
+  if (start.getFullYear() !== end.getFullYear()) return `${start.getDate()} ${startMonth} ${start.getFullYear()} – ${end.getDate()} ${endMonth} ${end.getFullYear()}`;
+  if (start.getMonth() === end.getMonth()) return `${start.getDate()} – ${end.getDate()} ${endMonth} ${end.getFullYear()}`;
+  return `${start.getDate()} ${startMonth} – ${end.getDate()} ${endMonth} ${end.getFullYear()}`;
 }
 
 type Segment = { booking: Booking; day: number; startMinutes: number; endMinutes: number };
@@ -206,7 +206,7 @@ export function ContinuousWeekCalendar({ bookings, firstBookingIds, initialDate,
         {Array.from({ length: 25 }, (_, hour) => <div className="continuous-horizontal-line" key={`line-${hour}`} style={{ top: HEADER_HEIGHT + hour * hourHeight }} />)}
         {headers.map(({ index }) => <div className="continuous-vertical-line" key={`column-${index}`} style={{ left: axisWidth + index * dayWidth }} />)}
         <div className="continuous-today" style={{ left: axisWidth + todayIndex * dayWidth, width: dayWidth }} />
-        {headers.map(({ index, date }) => <div className="continuous-day-header" key={index} style={{ left: axisWidth + index * dayWidth, width: dayWidth }}>{date.toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase()} {date.getMonth() + 1}/{date.getDate()}</div>)}
+        {headers.map(({ index, date }) => <div className="continuous-day-header" key={index} style={{ left: axisWidth + index * dayWidth, width: dayWidth }}>{date.toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase()} {date.getDate()}/{date.getMonth() + 1}</div>)}
         <div className="continuous-axis-header" />
         <div className="continuous-axis-body" style={{ height: hourHeight * 24 }}>
           {Array.from({ length: 24 }, (_, hour) => <div className="continuous-hour" key={hour} style={{ top: hour * hourHeight, height: hourHeight }}>{hour === 0 ? "12am" : hour < 12 ? `${hour}am` : hour === 12 ? "12pm" : `${hour - 12}pm`}</div>)}
