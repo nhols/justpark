@@ -76,7 +76,7 @@ const cancelledBy: Record<string, string> = { driver: "Driver", admin: "JustPark
 
 function BookingDetail({ booking, close, onDriverStats }: { booking: Booking; close: () => void; onDriverStats: () => void }) {
   return <Drawer title={booking.registration} close={close}>
-    <div className="drawer-hero"><span className={`status ${booking.status}`}>{booking.status}</span><strong>{money(booking.earnings)}</strong><small>your earnings</small></div>
+    <div className="drawer-hero">{booking.status === "cancelled" && <span className="status cancelled">Cancelled</span>}<strong>{money(booking.earnings)}</strong><small>your earnings</small></div>
     {booking.status === "cancelled" && <div className="cancellation">
       <strong>{booking.cancelledBy ? `Cancelled by ${cancelledBy[booking.cancelledBy] ?? booking.cancelledBy}` : "Cancelled"}</strong>
       <span>{booking.cancellationReason || "No reason given"}</span>
