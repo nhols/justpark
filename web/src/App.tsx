@@ -9,7 +9,7 @@ const views = {
   bookings: { label: "Bookings", icon: CalendarDays, component: Bookings },
   observations: { label: "Observations", icon: Camera, component: Observations },
   earnings: { label: "Earnings", icon: BarChart3, component: Earnings },
-  occupancy: { label: "Occupancy", icon: CarFront, component: Occupancy },
+  occupancy: { label: "Demand", icon: CarFront, component: Occupancy },
   drivers: { label: "Drivers", icon: UsersRound, component: Drivers },
   data: { label: "Data", icon: Database, component: RawData },
 };

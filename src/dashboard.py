@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from datetime import date, datetime, time, timedelta
+from collections.abc import Mapping
+from datetime import date, datetime, time, timedelta, timezone
 from statistics import mean
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -17,7 +18,13 @@ def tax_year_start(today: date | None = None) -> date:
     return date(today.year if today >= date(today.year, 4, 6) else today.year - 1, 4, 6)
 
 
-def build_dashboard(raw: str | bytes, now: datetime | None = None) -> dict[str, Any]:
+def build_dashboard(
+    raw: str | bytes,
+    now: datetime | None = None,
+    details: Mapping[int, Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Build the dashboard; details holds JustPark's single-booking responses by id."""
+    details = details or {}
     data = BookingResponse.model_validate_json(raw)
     now = now or datetime.now(LONDON)
     active = [booking for booking in data.items if booking.status != "cancelled"]
@@ -33,7 +40,7 @@ def build_dashboard(raw: str | bytes, now: datetime | None = None) -> dict[str, 
             "drivers": len({booking.driver_id for booking in active}),
         },
         "bookings": [
-            _booking_row(booking)
+            _booking_row(booking, details.get(booking.id, {}))
             for booking in sorted(data.items, key=lambda b: b.start_date)
         ],
         "earnings": _earnings(active, now.date()),
@@ -44,7 +51,17 @@ def build_dashboard(raw: str | bytes, now: datetime | None = None) -> dict[str, 
     }
 
 
-def _booking_row(booking: Booking) -> dict[str, Any]:
+def _created_at(value: str | None) -> str | None:
+    # JustPark sends this without a time zone; it is UTC.
+    if not value:
+        return None
+    created = datetime.fromisoformat(value)
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return created.astimezone(LONDON).isoformat()
+
+
+def _booking_row(booking: Booking, detail: Mapping[str, Any]) -> dict[str, Any]:
     driver = booking.driver.data
     vehicle = booking.vehicle.data
     return {
@@ -64,6 +81,9 @@ def _booking_row(booking: Booking) -> dict[str, Any]:
         "vehicleColour": vehicle.colour,
         "earnings": booking.space_owner_earnings.data.value,
         "paid": booking.driver_price.data.value,
+        "createdAt": _created_at(detail.get("created_at")),
+        "cancelledBy": detail.get("cancellation_user"),
+        "cancellationReason": detail.get("cancellation_reason"),
     }
 
 

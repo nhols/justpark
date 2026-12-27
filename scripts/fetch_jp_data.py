@@ -10,15 +10,21 @@
 import asyncio
 import json
 import os
+import random
 import re
 import sys
 from datetime import datetime
 from pathlib import Path
 
 import boto3
+from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
 
 import jp_session
+from botocore.exceptions import BotoCoreError, ClientError
+
+from src.bookings.details import INCLUDE as DETAIL_INCLUDE
+from src.bookings.details import LookupStopped, look_up, stale
 
 BASE = "https://www.justpark.com"
 API = f"{BASE}/api/v5/bookings/received"
@@ -30,6 +36,56 @@ JP_API_KEY = os.getenv("JP_API_KEY")
 PER_PAGE = int(os.getenv("JP_PER_PAGE", "150"))
 MAX_PAGES = int(os.getenv("JP_MAX_PAGES", "100"))
 INCLUDE = os.getenv("JP_INCLUDE", "driver_price,vehicle,driver,space_owner_earnings")
+
+
+DETAILS_PREFIX = "booking_details/"
+MAX_DETAILS = 20
+
+
+async def store_details(ctx, headers, items):
+    """Save the full details of new and newly cancelled bookings, one S3 object each.
+
+    A problem here is reported but never stops the main fetch; the next run tries again.
+    """
+    s3 = boto3.client("s3")
+    bucket = os.getenv("JP_S3_BUCKET")
+
+    async def fetch(booking_id):
+        resp = await ctx.request.get(
+            f"{BASE}/api/v5/bookings/{booking_id}",
+            headers=headers,
+            params={"include": DETAIL_INCLUDE},
+            max_redirects=0,
+        )
+        return resp.status, await resp.json() if resp.status == 200 else None
+
+    def save(ledger):
+        booking_id = next(reversed(ledger))
+        s3.put_object(
+            Bucket=bucket,
+            Key=f"{DETAILS_PREFIX}{booking_id}.json",
+            Body=json.dumps(ledger[booking_id], indent=2),
+            ContentType="application/json",
+        )
+
+    async def wait():
+        await asyncio.sleep(random.uniform(3, 5))
+
+    try:
+        statuses = {item["id"]: item["status"] for item in items}
+        stored = {}
+        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=DETAILS_PREFIX):
+            for entry in page.get("Contents", []):
+                stored[int(Path(entry["Key"]).stem)] = None
+        for booking_id in stored:
+            if statuses.get(booking_id) == "cancelled":
+                body = s3.get_object(Bucket=bucket, Key=f"{DETAILS_PREFIX}{booking_id}.json")["Body"].read()
+                stored[booking_id] = json.loads(body).get("booking", {}).get("status")
+        due = stale(statuses, stored)
+        found = await look_up(due[:MAX_DETAILS], {}, fetch, save, wait)
+        print(f"Saved details for {found} of {len(due)} new or cancelled bookings.")
+    except (LookupStopped, PlaywrightError, ClientError, BotoCoreError, ValueError) as error:
+        print(f"::warning::Booking details not updated: {type(error).__name__}")
 
 
 def write_s3_data(data):
@@ -106,6 +162,7 @@ async def main():
         }
         data = json.dumps(payload, indent=2)
         write_s3_data(data)
+        await store_details(ctx, headers, all_items)
 
         await browser.close()
 

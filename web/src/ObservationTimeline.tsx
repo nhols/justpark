@@ -247,6 +247,7 @@ function ObservationInspector({ booking, observations, data, close }: { booking?
   const vehicle = booking ? data.vehicles.find((item) => item.id === booking.vehicleId) : undefined;
   return <Drawer title={booking ? booking.registration : "Observations"} close={close}>
     {booking && <section className="inspector-section"><h3>Booking</h3><dl className="details booking-details">
+      {booking.createdAt && <div><dt>Booked on</dt><dd>{formatTimestamp(booking.createdAt)}</dd></div>}
       <div><dt>Start</dt><dd>{formatTimestamp(booking.start)}</dd></div>
       <div><dt>End</dt><dd>{formatTimestamp(booking.end)}</dd></div>
       <div><dt>Registration plate</dt><dd><span className="registration">{booking.registration}</span></dd></div>

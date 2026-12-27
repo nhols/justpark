@@ -49,6 +49,28 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(highlights["longestStay"]["hours"], 19)
         self.assertGreater(highlights["repeatRate"], 0.5)
 
+    def test_booking_details_are_merged(self):
+        raw = payload()
+        ids = [item["id"] for item in raw["items"]]
+        details = {
+            ids[0]: {"created_at": "2026-06-22 19:33:18"},
+            ids[1]: {
+                "created_at": "2026-01-10 08:00:00",
+                "cancellation_user": "driver",
+                "cancellation_reason": "I no longer need the space",
+                "security_code": "1234",
+            },
+        }
+        rows = {
+            row["id"]: row
+            for row in build_dashboard(json.dumps(raw), details=details)["bookings"]
+        }
+        self.assertEqual(rows[ids[0]]["createdAt"], "2026-06-22T20:33:18+01:00")
+        self.assertEqual(rows[ids[1]]["createdAt"], "2026-01-10T08:00:00+00:00")
+        self.assertEqual(rows[ids[1]]["cancelledBy"], "driver")
+        self.assertNotIn("1234", json.dumps(rows[ids[1]]))
+        self.assertIsNone(rows[ids[2]]["createdAt"])
+
     def test_uk_tax_year(self):
         self.assertEqual(str(tax_year_start(datetime(2026, 4, 5).date())), "2025-04-06")
         self.assertEqual(str(tax_year_start(datetime(2026, 4, 6).date())), "2026-04-06")

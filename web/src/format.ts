@@ -1,4 +1,4 @@
-import { format, formatDistanceToNowStrict, parseISO } from "date-fns";
+import { format, formatDistanceStrict, formatDistanceToNowStrict, parseISO } from "date-fns";
 
 export const money = (value: number) =>
   new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(value);
@@ -15,6 +15,7 @@ export const duration = (value: number) => {
 export const relative = (value: string) => formatDistanceToNowStrict(parseISO(value), { addSuffix: true });
 export const shortDate = (value: string) => format(parseISO(value), "d MMM yyyy");
 export const dateTime = (value: string) => format(parseISO(value), "EEE d MMM, HH:mm");
+export const noticeGiven = (created: string, start: string) => `${formatDistanceStrict(parseISO(created), parseISO(start))} ${parseISO(created) <= parseISO(start) ? "ahead" : "after the start"}`;
 export const chartDate = (value: string, long = false) => format(parseISO(value), long ? "MMM yyyy" : "d MMM");
 export const londonToday = () => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {

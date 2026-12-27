@@ -34,6 +34,9 @@ export interface Booking {
   vehicleColour: string | null;
   earnings: number;
   paid: number;
+  createdAt?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
 }
 
 export interface Driver {

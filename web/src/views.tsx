@@ -4,11 +4,12 @@ import {
   ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { format, parseISO } from "date-fns";
-import { CalendarDays, Clock3, Mail, Phone } from "lucide-react";
+import { CalendarCheck, CalendarDays, Clock3, Mail, Phone } from "lucide-react";
+import { BookingNotice } from "./BookingNotice";
 import { DataTable, Drawer, Empty, Metric, SearchBox, Segmented, type Column } from "./components";
 import { ContinuousMonthCalendar } from "./ContinuousMonthCalendar";
 import { ContinuousWeekCalendar } from "./ContinuousWeekCalendar";
-import { chartDate, dateTime, duration, londonToday, money, percent, shortDate } from "./format";
+import { chartDate, dateTime, duration, londonToday, money, noticeGiven, percent, shortDate } from "./format";
 import type { Booking, Dashboard, Driver, OccupancySignal, Period, SeriesPoint, Vehicle } from "./types";
 
 const tooltip = { border: "1px solid var(--line)", borderRadius: 14, background: "var(--panel)", color: "var(--ink)", boxShadow: "var(--shadow)" };
@@ -71,10 +72,17 @@ const bookingColumns: Column<Booking>[] = [
   { key: "earnings", label: "Earnings", render: (row) => money(row.earnings) },
 ];
 
+const cancelledBy: Record<string, string> = { driver: "Driver", admin: "JustPark" };
+
 function BookingDetail({ booking, close, onDriverStats }: { booking: Booking; close: () => void; onDriverStats: () => void }) {
   return <Drawer title={booking.registration} close={close}>
-    <div className="drawer-hero"><span className="status confirmed">{booking.status}</span><strong>{money(booking.earnings)}</strong><small>your earnings</small></div>
+    <div className="drawer-hero"><span className={`status ${booking.status}`}>{booking.status}</span><strong>{money(booking.earnings)}</strong><small>your earnings</small></div>
+    {booking.status === "cancelled" && <div className="cancellation">
+      <strong>{booking.cancelledBy ? `Cancelled by ${cancelledBy[booking.cancelledBy] ?? booking.cancelledBy}` : "Cancelled"}</strong>
+      <span>{booking.cancellationReason || "No reason given"}</span>
+    </div>}
     <dl className="details">
+      <div><dt><CalendarCheck size={16} /> Booked on</dt><dd>{booking.createdAt ? <>{dateTime(booking.createdAt)}<small>{noticeGiven(booking.createdAt, booking.start)}</small></> : "—"}</dd></div>
       <div><dt><CalendarDays size={16} /> Starts</dt><dd>{dateTime(booking.start)}</dd></div>
       <div><dt><Clock3 size={16} /> Ends</dt><dd>{dateTime(booking.end)}</dd></div>
       <div><dt>Driver</dt><dd>{booking.driverName}</dd></div>
@@ -142,7 +150,20 @@ export function Earnings({ data }: { data: Dashboard }) {
   </>;
 }
 
+type OccupancyTab = "occupancy" | "notice";
+
 export function Occupancy({ data }: { data: Dashboard }) {
+  const [tab, setTab] = useState<OccupancyTab>("occupancy");
+  return <>
+    <div className="view-tabs"><Segmented options={["occupancy", "notice"] as OccupancyTab[]} value={tab} onChange={setTab} format={(v) => v === "occupancy" ? "Occupancy" : "When people book"} /></div>
+    {tab === "occupancy" ? <OccupancyRate data={data} /> : <div className="panel chart-panel">
+      <div className="panel-title"><div><h2>When people book</h2><p>Share of bookings already made as the start approaches, excluding cancellations</p></div></div>
+      <BookingNotice bookings={data.bookings} />
+    </div>}
+  </>;
+}
+
+function OccupancyRate({ data }: { data: Dashboard }) {
   const [signal, setSignal] = useState<OccupancySignal>("minutes");
   const [windows, setWindows] = useState([7, 30]);
   const today = londonToday();
