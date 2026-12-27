@@ -117,8 +117,8 @@ export function Occupancy({ data }: { data: Dashboard }) {
 }
 
 function OccupancyRate({ data }: { data: Dashboard }) {
-  const [signal, setSignal] = useState<OccupancySignal>("minutes");
-  const [windows, setWindows] = useState([7, 30]);
+  const [signal, setSignal] = useState<OccupancySignal>("days");
+  const [windows, setWindows] = useState([90]);
   const today = londonToday();
   const toggle = (window: number) => setWindows((current) => current.includes(window) ? current.filter((v) => v !== window) : [...current, window].sort((a, b) => a - b));
   return <>

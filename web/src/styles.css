@@ -168,6 +168,7 @@ footer { padding: 24px 0 40px; border-top: 1px solid var(--line); color: var(--m
 .metric strong { margin: 7px 0 2px; font: 700 clamp(25px, 3vw, 36px) "Manrope"; letter-spacing: -.04em; }
 
 .segmented, .window-pills { display: flex; gap: 4px; padding: 4px; background: var(--soft); border-radius: 12px; }
+.segmented { width: fit-content; max-width: 100%; }
 .segmented button, .window-pills button { border: 0; background: transparent; border-radius: 9px; padding: 7px 12px; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; }
 .segmented button.active, .window-pills button.active { color: var(--ink); background: var(--panel); box-shadow: 0 2px 8px #0002; }
 .occupancy-controls { align-items: start; }
